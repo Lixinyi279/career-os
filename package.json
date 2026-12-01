@@ -11,8 +11,8 @@
     "build:dev": "BUILD_PROTECT_SKIP_OBF=1 node scripts/build-protect.js",
     "prebuild": "node scripts/prebuild-check.js",
     "prepush": "node scripts/prebuild-check.js",
-    "test": "node --test tests/server.test.js tests/model-gateway.test.js tests/pipeline.test.js tests/evidence.test.js tests/onboarding.test.js tests/job-fit.test.js tests/resume-version.test.js tests/debrief.test.js tests/pwa.test.js tests/major-market.test.js tests/rewrite-factlock.test.js",
-    "check": "node --check server.js && node --check model-gateway.js && node --check pwa.js && node --check app.js && node --test tests/server.test.js tests/model-gateway.test.js tests/pipeline.test.js tests/evidence.test.js tests/onboarding.test.js tests/job-fit.test.js tests/resume-version.test.js tests/debrief.test.js tests/pwa.test.js tests/major-market.test.js tests/rewrite-factlock.test.js"
+    "test": "node --test tests/server.test.js tests/model-gateway.test.js tests/pipeline.test.js tests/evidence.test.js tests/onboarding.test.js tests/job-fit.test.js tests/resume-version.test.js tests/debrief.test.js tests/pwa.test.js tests/major-market.test.js tests/rewrite-factlock.test.js tests/demo-coach.test.js",
+    "check": "node --check server.js && node --check model-gateway.js && node --check pwa.js && node --check app.js && node --check demo-coach.js && node --test tests/server.test.js tests/model-gateway.test.js tests/pipeline.test.js tests/evidence.test.js tests/onboarding.test.js tests/job-fit.test.js tests/resume-version.test.js tests/debrief.test.js tests/pwa.test.js tests/major-market.test.js tests/rewrite-factlock.test.js tests/demo-coach.test.js"
   },
   "engines": {
     "node": ">=20"

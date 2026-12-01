@@ -60,6 +60,12 @@ function getLlmConfig() {
     apiKey: String(process.env.LLM_API_KEY || "").trim(),
     baseUrl: String(process.env.LLM_BASE_URL || "https://api.deepseek.com/v1").trim().replace(/\/+$/, ""),
     model: String(process.env.LLM_MODEL || "deepseek-chat").trim(),
+    // 可选：显式关闭推理模型的思考过程（如 DeepSeek-V4 / 部分网关）。
+    // 仅当 .env 明确设置 LLM_ENABLE_THINKING=false 时才向上游传 enable_thinking=false，
+    // 避免思考 token 占满预算导致正文为空；未设置时保持各厂商默认行为。
+    enableThinking: process.env.LLM_ENABLE_THINKING != null
+      ? String(process.env.LLM_ENABLE_THINKING).toLowerCase() === "true"
+      : null,
     timeoutMs: Math.max(5000, Math.min(180000, Number(process.env.LLM_TIMEOUT_MS) || DEFAULT_TIMEOUT_MS))
   };
 }
@@ -165,21 +171,24 @@ async function callProvider(payload) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), config.timeoutMs);
   try {
+    const upstreamBody = {
+      model: config.model,
+      messages: [
+        { role: "system", content: payload.system },
+        { role: "user", content: payload.user }
+      ],
+      temperature: payload.temperature,
+      max_tokens: payload.maxTokens
+    };
+    // 仅在明确要求时关闭推理模型的思考过程，避免正文被 reasoning 截断。
+    if (config.enableThinking === false) upstreamBody.enable_thinking = false;
     const response = await fetch(config.baseUrl + "/chat/completions", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         "Authorization": "Bearer " + config.apiKey
       },
-      body: JSON.stringify({
-        model: config.model,
-        messages: [
-          { role: "system", content: payload.system },
-          { role: "user", content: payload.user }
-        ],
-        temperature: payload.temperature,
-        max_tokens: payload.maxTokens
-      }),
+      body: JSON.stringify(upstreamBody),
       signal: controller.signal
     });
     const text = await response.text();

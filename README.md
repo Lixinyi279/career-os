@@ -19,6 +19,7 @@
 
 ## 最新功能速览
 
+- **演示主路径（教练演示）**：左侧「演示主路径」一键加载「产品运营实习 + 校园活动用户调研」案例，无需模型即可走完「岗位要求×依据×缺口 → 简历改写点开原文 → 面试追问随回答变 → 补证后回练同一题」整条链路；由确定性引擎 `demo-coach.js` 驱动，附 12 条回归测试
 - **三步首次引导**：新用户建立画像后自动生成第一版行动方案
 - **岗位研究**：维护目标岗位与 JD，计算证据覆盖率和能力缺口
 - **简历版本管理**：多版本切换、同步修改、从岗位一键生成定制版本
@@ -424,6 +425,7 @@ macOS / Linux 使用：
       skills.star.js             STAR 教练 Skill
       skills.pipeline.js         投递复盘 Skill
       skills.evidence.js         证据审计 Skill
+      demo-coach.js              演示主路径确定性引擎（事实锁/追问/补证回练）
       skills/
         manifest.schema.json     Skill manifest 草案
         _template.skill.js       新 Skill 接入模板
@@ -438,6 +440,7 @@ macOS / Linux 使用：
         resume-version.test.js
         debrief.test.js
         pwa.test.js
+        demo-coach.test.js
       docs/
         LLM_GATEWAY.md
       ARCHITECTURE.md
@@ -463,6 +466,7 @@ macOS / Linux 使用：
 - 安全代理不向浏览器发送密钥
 - 规则模式、直连模式和会话级密钥
 - Fact-Lock 程序化校验：用模拟模型故意返回编造数字/机构名，验证被拦截转追问；正常改写仍可通过；降级模式不含虚构示例
+- 演示主路径（demo-coach）：候选稿事实锁四类边界（原文引用/数字指标/个人贡献/缺字段兜底）、追问随回答变化、补证任务派生、一键案例种子
 - 投递复盘与周计划意图优先级
 - 证据审计与补证计划路由
 - 新用户首次引导与老用户状态迁移

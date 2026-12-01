@@ -4,10 +4,10 @@
   const STORAGE_KEY = "career-os-state-v1";
   const THEME_KEY = "career-os-theme-v1";
   const THEMES = [
-    { id: "forest", label: "末翠", desc: "默认 · 绿白清爽，职途本色", accent: "#1e6a4d" },
-    { id: "dark", label: "深墨", desc: "深色 · 暗夜护眼，专注模式", accent: "#3ddc9a" },
-    { id: "warm", label: "暖杏", desc: "暖色 · 杏奶油感，柔和放松", accent: "#b4582e" },
-    { id: "ocean", label: "浩瀚", desc: "蓝调 · 清冷沉稳，理性克制", accent: "#2a6f8f" }
+    { id: "forest", label: "纸墨", desc: "默认 · 米白纸 + 墨 + 暗棕红", accent: "#8c3b2e" },
+    { id: "dark", label: "夜读", desc: "深色 · 暖黑纸，护眼模式", accent: "#d98a6e" },
+    { id: "warm", label: "暖杏", desc: "暖色 · 杏纸与赤陶，柔和", accent: "#b4582e" },
+    { id: "ocean", label: "板岩", desc: "冷调 · 板岩蓝，克制", accent: "#3f5d74" }
   ];
   function getSavedTheme() {
     try { return window.localStorage.getItem(THEME_KEY) || "forest"; } catch (_e) { return "forest"; }
@@ -153,6 +153,7 @@
 
   const VIEW_META = {
     dashboard: { root: "工作台", current: "今日推进" },
+    coach: { root: "演示主路径", current: "一条路径跑通" },
     positioning: { root: "方向定位", current: "目标与证据" },
     resume: { root: "简历工坊", current: "诊断与改写" },
     evidence: { root: "证据库", current: "事实与素材" },
@@ -390,6 +391,23 @@
     market: null,
     marketLoading: false,
     marketFilter: "all",
+    coach: {
+      loaded: false,
+      step: 1,                 // 1 岗位与依据 / 2 简历改写 / 3 面试追问 / 4 补证回练
+      selectedCandidate: "cand-safe",
+      openClause: null,        // 展开看原文的分句索引
+      promptVerified: false,   // 是否已把这些无依据内容转成待补问题
+      interview: {
+        round1: "",            // 第一次回答
+        round1FollowUp: null,  // 第一次追问结果
+        round2: "",            // 换一份回答
+        round2FollowUp: null,
+        evidenceTask: null,    // 从答不清的点派生的补证任务
+        factConfirmed: false,  // 是否补充了确认过的事实
+        revisit: "",           // 补证后重练的回答
+        revisitScore: null,
+      },
+    },
   };
 
   try {
@@ -584,6 +602,7 @@
   function renderView() {
     const renderers = {
       dashboard: renderDashboard,
+      coach: renderCoach,
       positioning: renderPositioning,
       resume: renderResume,
       evidence: renderEvidence,
@@ -694,7 +713,7 @@
       "2027 秋招 · 第 06 周",
       "把不确定性，拆成下一步。",
       "你的主线是 " + state.profile.targetTrack + "。Agent 已结合画像、简历与本周时间，把任务压缩到最重要的几项。",
-      '<button class="button button-secondary" data-action="open-profile">' + icon("sliders-horizontal", 16) + '<span>调整画像</span></button><button class="button button-primary" data-action="open-agent">' + icon("sparkles", 16) + '<span>和 Agent 校准方案</span></button>'
+      '<button class="button button-secondary" data-action="coach-load">' + icon("play", 15) + '<span>看一遍演示</span></button><button class="button button-secondary" data-action="open-profile">' + icon("sliders-horizontal", 16) + '<span>调整画像</span></button><button class="button button-primary" data-action="open-agent">' + icon("sparkles", 16) + '<span>校准我的方案</span></button>'
     ));
     if (!state.onboardingComplete) {
       html.push(
@@ -1246,6 +1265,218 @@
       '<div class="modal-note">' + icon("file-text", 16) + '<span>会复制当前简历正文与诊断结果。若选择目标岗位，会自动把该岗位 JD 应用到新版本并重新计算分数。</span></div>' +
       '<div class="modal-actions"><button type="button" class="button button-secondary" data-action="close-modal">取消</button><button type="submit" class="button button-primary">创建简历版本</button></div></form>';
     openModal(content, { title: "另存为新版本", kicker: "Resume Versions", label: "简历版本", className: "modal-wide" });
+  }
+
+  // ════════════════════════════════════════════════════════════════════════
+  // 教练演示 · 主路径（对应本轮参赛要求）
+  // 四步：① 岗位要求×依据×缺口 → ② 简历改写（点开原文+待补问题）
+  //       ③ 面试追问（随回答变化）→ ④ 补证任务 + 回练同一题并排对比
+  // 全部基于 demo-coach.js 的确定性规则，无模型 Key 也能完整走通。
+  // ════════════════════════════════════════════════════════════════════════
+  function coachApi() {
+    return (window.CareerOS && window.CareerOS.demoCoach) || null;
+  }
+
+  function renderCoach() {
+    const api = coachApi();
+    if (!api) {
+      return '<div class="view view-coach"><div class="card empty-state"><p>演示引擎未加载（demo-coach.js）。</p></div></div>';
+    }
+    const CASE = api.CASE;
+    const c = ui.coach;
+    const html = [];
+    html.push('<div class="view view-coach">');
+    html.push(pageHeading(
+      "教练演示 · 一条路径跑通",
+      "简历改写到面试补证，走完一整条。",
+      "同一个学生、同一份岗位描述、同一段经历：先看要求与缺口，再把经历改成可核验的简历句，然后模拟面试追问，最后把答不清的点补成证据并回练同一题。",
+      '<button class="button button-secondary" data-action="coach-reset">' + icon("rotate-ccw", 16) + '复位演示</button><button class="button button-primary" data-action="coach-load">' + icon("play", 16) + (c.loaded ? "重新加载案例" : "加载演示案例") + '</button>'
+    ));
+
+    // 案例来源说明条
+    html.push(
+      '<div class="coach-source">' +
+      icon("info", 16) +
+      '<div><strong>' + escapeHTML(CASE.label) + '</strong><span class="coach-badge">' + escapeHTML(CASE.badge) + '</span>' +
+      '<p>岗位描述：' + escapeHTML(CASE.job.source) + '</p>' +
+      '<p>经历来源：' + escapeHTML(CASE.experience.source) + '</p></div>' +
+      '</div>'
+    );
+
+    if (!c.loaded) {
+      html.push(
+        '<div class="card coach-start">' +
+        '<div class="coach-start-mark">' + icon("wand-sparkles", 30) + '</div>' +
+        '<h2>从一份岗位描述 + 一段真实经历开始。</h2>' +
+        '<p>点击「加载演示案例」，会把下面这套素材写进工作台：岗位要求、原始经历、证据库与简历。之后每一步都由你亲手点、亲手答，结果实时生成。</p>' +
+        '<div class="coach-start-grid">' +
+        '<div><span>岗位要求</span><p>' + escapeHTML(CASE.job.role) + '（' + escapeHTML(CASE.job.company) + '）</p></div>' +
+        '<div><span>原始经历</span><p>' + escapeHTML(CASE.experience.raw) + '</p></div>' +
+        '<div><span>后续会补的事实</span><p>' + escapeHTML(CASE.experience.confirmedFact) + '</p></div>' +
+        '</div>' +
+        '<button class="button button-primary button-large" data-action="coach-load">' + icon("play", 17) + '加载演示案例并开始</button>' +
+        '</div>'
+      );
+      html.push('</div>');
+      return html.join("");
+    }
+
+    // 进度条
+    const steps = ["岗位要求与依据", "简历改写与出处", "面试追问", "补证与回练"];
+    html.push('<div class="coach-steps">' + steps.map((label, index) => {
+      const active = c.step === index + 1;
+      const done = c.step > index + 1;
+      return '<button class="coach-step' + (active ? " is-active" : "") + (done ? " is-done" : "") + '" data-action="coach-step" data-step="' + (index + 1) + '"><span>' + String(index + 1).padStart(2, "0") + '</span><strong>' + escapeHTML(label) + '</strong></button>';
+    }).join("") + '</div>');
+
+    if (c.step === 1) html.push(renderCoachStep1(api, CASE));
+    if (c.step === 2) html.push(renderCoachStep2(api, CASE));
+    if (c.step === 3) html.push(renderCoachStep3(api, CASE));
+    if (c.step === 4) html.push(renderCoachStep4(api, CASE));
+
+    html.push('</div>');
+    return html.join("");
+  }
+
+  // 步骤 1：岗位要求 × 现有依据 × 信息缺口
+  function renderCoachStep1(api, CASE) {
+    const rows = CASE.requirements.map((req) => {
+      const badge = req.status === "missing" ? '<span class="coach-tag missing">无依据</span>' : '<span class="coach-tag partial">部分覆盖</span>';
+      return (
+        '<article class="req-row">' +
+        '<div class="req-main"><div class="req-line"><span class="req-dot"></span><h3>' + escapeHTML(req.text) + '</h3>' + badge + '</div>' +
+        '<div class="req-col"><span>现有依据</span><p>' + escapeHTML(req.basis) + '</p></div>' +
+        '<div class="req-col gap"><span>信息缺口</span><p>' + escapeHTML(req.gap) + '</p></div>' +
+        '</div></article>'
+      );
+    }).join("");
+    return (
+      '<section class="coach-panel">' +
+      '<div class="coach-panel-head"><div><span class="section-kicker">第 1 步 · 数据与分析</span><h2>一条岗位要求，对照一份原始经历。</h2><p>岗位描述来自示例；经历来自演示样例。系统逐条比对：哪些要求已有依据、哪些还是空白——不替候选人补一句。</p></div></div>' +
+      '<div class="coach-jd">' +
+      '<div class="coach-jd-block"><span>岗位描述（来源）</span><pre>' + escapeHTML(CASE.job.jd) + '</pre></div>' +
+      '<div class="coach-jd-block raw"><span>候选人原文（初始经历）</span><blockquote>' + escapeHTML(CASE.experience.raw) + '</blockquote><p class="coach-hint">' + icon("info", 14) + '这条经历只说了“参与”和“正文 1500 字”，没说个人做了什么——这正是后面会被追问、会变成待补问题的地方。</p></div>' +
+      '</div>' +
+      rows +
+      '<div class="coach-cta"><button class="button button-primary" data-action="coach-step" data-step="2">进入简历改写' + icon("arrow-right", 15) + '</button></div>' +
+      '</section>'
+    );
+  }
+
+  // 步骤 2：简历改写候选 + 点开原文 + 无依据转待补问题
+  function renderCoachStep2(api, CASE) {
+    const candidates = api.rewriteCandidates();
+    const selected = candidates.find((item) => item.id === ui.coach.selectedCandidate) || candidates[0];
+    const check = api.factCheck(selected, CASE.experience.raw);
+    const tabs = candidates.map((item) => (
+      '<button class="cand-tab' + (item.id === selected.id ? " is-active" : "") + ' ' + item.tone + '" data-action="coach-select-cand" data-cand="' + escapeHTML(item.id) + '">' + escapeHTML(item.label) + '</button>'
+    )).join("");
+    const clauses = (selected.clauses || []).map((clause, index) => {
+      const isOpen = ui.coach.openClause === index;
+      const flag = check.flags.find((f) => f.clauseIndex === index);
+      const state = flag ? "is-blocked" : "is-ok";
+      return (
+        '<div class="clause ' + state + '">' +
+        '<div class="clause-row">' +
+        '<button class="clause-toggle" data-action="coach-toggle-clause" data-clause="' + index + '">' +
+        '<span class="clause-verdict">' + (flag ? icon("triangle-alert", 14) : icon("check", 14)) + '</span>' +
+        '<span class="clause-text">' + escapeHTML(clause.text) + '</span>' +
+        '<span class="clause-cite-link">' + (isOpen ? "收起原文" : "点开看原文") + icon("chevron-down", 13) + '</span>' +
+        '</button></div>' +
+        (isOpen ? '<div class="clause-detail"><div class="clause-source"><span>原文</span><q>' + escapeHTML(clause.cite || "（无对应原文）") + '</q></div><div class="clause-note"><span>' + (flag ? "校验结论" : "校验结论") + '</span><p>' + escapeHTML(flag ? flag.reason : clause.note) + '</p></div>' +
+          (flag ? '<div class="clause-question">' + icon("info", 14) + '<span>待补问题：' + escapeHTML(flag.question) + '</span></div>' : "") +
+          '</div>' : "") +
+        '</div>'
+      );
+    }).join("");
+
+    const blockedCount = check.flags.length;
+    const verifyPanel = blockedCount
+      ? '<div class="verify-panel is-blocked">' + icon("shield-check", 18) + '<div><strong>事实锁：' + blockedCount + ' 处依据不足</strong><p>这不是模型自检，是程序逐句比对原文后的结论。无依据的表述不会作为简历事实，而是转成待补问题。</p></div></div>'
+      : '<div class="verify-panel is-ok">' + icon("check", 18) + '<div><strong>事实锁通过</strong><p>每个分句都能在原文找到依据，数字与指标类型一致，个人角色没被夸大。</p></div></div>';
+
+    const pendingBlock = blockedCount
+      ? '<div class="pending-block"><div class="pending-head"><span class="section-kicker">由无依据内容生成的待补问题</span><h3>' + blockedCount + ' 条，等你补事实</h3></div><ol class="pending-list">' +
+        check.flags.map((f, i) => '<li><span>' + String(i + 1).padStart(2, "0") + '</span><div><p>' + escapeHTML(f.question) + '</p><em>' + escapeHTML(f.type === "metric-mismatch" ? "数字与指标错配" : f.type === "ownership-inflate" ? "个人贡献被夸大" : "缺少原文依据") + '</em></div></li>').join("") +
+        '</ol><button class="button button-secondary" data-action="coach-to-pending">' + icon("bookmark", 15) + (ui.coach.promptVerified ? "已存入待补清单" : "把这些存进待补清单") + '</button></div>'
+      : "";
+
+    return (
+      '<section class="coach-panel">' +
+      '<div class="coach-panel-head"><div><span class="section-kicker">第 2 步 · 简历改写</span><h2>每一句都能点开，看到它来自哪段原文。</h2><p>同一段经历，三条候选稿：A 只写原文有的；B 把“1500 字”写成“投诉下降 30%”；C 把“参与”写成“独立完成”。点开每句，看事实锁怎么判。</p></div></div>' +
+      '<div class="cand-tabs">' + tabs + '</div>' +
+      '<div class="cand-body"><div class="cand-text"><span>候选稿</span><p>' + escapeHTML(selected.text) + '</p></div>' +
+      '<div class="clause-list">' + clauses + '</div></div>' +
+      verifyPanel +
+      pendingBlock +
+      '<div class="coach-cta"><button class="button button-secondary" data-action="coach-step" data-step="1">' + icon("arrow-right", 15) + '上一步</button><button class="button button-primary" data-action="coach-step" data-step="3">带着这条经历去模拟面试' + icon("arrow-right", 15) + '</button></div>' +
+      '</section>'
+    );
+  }
+
+  // 步骤 3：面试追问（随回答变化，用两份回答验证）
+  function renderCoachStep3(api, CASE) {
+    const q = api.INTERVIEW_QUESTION;
+    const iv = ui.coach.interview;
+    const r1 = iv.round1FollowUp;
+    const r2 = iv.round2FollowUp;
+    return (
+      '<section class="coach-panel">' +
+      '<div class="coach-panel-head"><div><span class="section-kicker">第 3 步 · 模拟面试</span><h2>同一道题，追问跟着你的回答变。</h2><p>面试官只问一件事：你个人具体做了什么。下面用两份不同回答，验证追问会随内容改变——不是背题库。</p></div></div>' +
+      '<div class="coach-question"><span class="coach-q-tag">面试官 · 第 1 问</span><h3>' + escapeHTML(q.prompt) + '</h3>' +
+      '<p class="coach-hint">' + icon("info", 14) + '这道题从刚才那段经历直接发起，答不清就当场追。</p></div>' +
+
+      '<div class="coach-answer-grid">' +
+      '<form class="coach-answer-card" data-coach-answer="round1"><label>回答 A（只谈团队 / 数量）<span>演示样例</span></label><textarea name="answer" rows="4" placeholder="例如：我们四个人做的提案。">' + escapeHTML(iv.round1) + '</textarea><div class="coach-answer-actions"><button class="text-button" type="button" data-action="coach-fill" data-fill="30">填入“我们四个人做的提案”</button><button class="button button-primary" type="submit">提交并看追问</button></div>' +
+      (r1 ? '<div class="followup ' + r1.tier + '"><span class="followup-tag">追问</span><p>' + escapeHTML(r1.followUp) + '</p><em>' + escapeHTML(r1.hint) + '</em></div>' : "") +
+      '</form>' +
+
+      '<form class="coach-answer-card" data-coach-answer="round2"><label>回答 B（换一份：讲个人动作）<span>演示样例</span></label><textarea name="answer" rows="4" placeholder="例如：我负责定框架，把材料归成三类。">' + escapeHTML(iv.round2) + '</textarea><div class="coach-answer-actions"><button class="text-button" type="button" data-action="coach-fill" data-fill="own">填入“我负责定框架，把 4 个人的材料归成三类”</button><button class="button button-primary" type="submit">提交并看追问</button></div>' +
+      (r2 ? '<div class="followup ' + r2.tier + '"><span class="followup-tag">追问</span><p>' + escapeHTML(r2.followUp) + '</p><em>' + escapeHTML(r2.hint) + '</em></div>' : "") +
+      '</form>' +
+      '</div>' +
+
+      (r1 || r2 ? '<div class="coach-compare-note">' + icon("target", 15) + '<p>两份回答触发了不同的追问：只谈团队 → 追个人贡献；讲了个人动作 → 追结果与指标。这就是“换一份回答，追问跟着变”。</p></div>' : "") +
+      '<div class="coach-cta"><button class="button button-secondary" data-action="coach-step" data-step="2">' + icon("arrow-right", 15) + '上一步</button>' +
+      '<button class="button button-primary" data-action="coach-to-evidence">把答不清的点存成补证任务' + icon("arrow-right", 15) + '</button></div>' +
+      '</section>'
+    );
+  }
+
+  // 步骤 4：补证任务 → 补充确认事实 → 回到同一题重练 → 并排两次回答
+  function renderCoachStep4(api, CASE) {
+    const iv = ui.coach.interview;
+    const task = iv.evidenceTask;
+    const r1 = iv.round1FollowUp;
+    const firstAnswer = iv.round1 || "（第一次还没有回答）";
+    const taskCard = task
+      ? '<div class="task-saved">' + icon("calendar-check", 18) + '<div><strong>已存为补证任务</strong><p>' + escapeHTML(task.title) + '</p><em>' + escapeHTML(task.detail) + '</em></div><span class="coach-tag done">已加入计划</span></div>'
+      : '<div class="task-saved empty">' + icon("info", 18) + '<div><strong>还没有补证任务</strong><p>回到第 3 步，先答一次，系统会把答不清的点存成任务。</p></div><button class="text-button" data-action="coach-step" data-step="3">去第 3 步</button></div>';
+
+    const factBox = '<div class="fact-confirm"><div class="fact-head"><span class="section-kicker">补充确认过的事实</span><p>这一步由学生自己确认：下面这句是不是真的发生过？确认后才纳入依据。</p></div>' +
+      '<blockquote>' + escapeHTML(CASE.experience.confirmedFact) + '</blockquote>' +
+      '<button class="button ' + (iv.factConfirmed ? "button-secondary" : "button-primary") + '" data-action="coach-confirm-fact">' + (iv.factConfirmed ? icon("check", 15) + '已确认，纳入依据' : icon("check", 15) + '确认这句是真的，纳入依据') + '</button></div>';
+
+    const compare = iv.factConfirmed
+      ? '<div class="revisit"><div class="revisit-head"><span class="section-kicker">回到同一道题重练</span><h3>' + escapeHTML(api.INTERVIEW_QUESTION.prompt) + '</h3></div>' +
+        '<form class="coach-revisit-form" data-coach-answer="revisit"><textarea name="answer" rows="4" placeholder="用刚确认的事实再答一次，例如：我负责定框架，把案例归成三类，最后统稿压到 1500 字以内。">' + escapeHTML(iv.revisit) + '</textarea><div class="coach-answer-actions"><button class="button button-primary" type="submit">提交第二次回答并对比</button></div></form>' +
+        (iv.revisit
+          ? '<div class="compare-grid">' +
+            '<div class="compare-col first"><span>第一次回答</span><p>' + escapeHTML(firstAnswer) + '</p><em>得分：' + api.scoreAnswer(iv.round1 || "我们四个人做的提案") + ' / 100</em>' + (r1 ? '<em>追问：' + escapeHTML(r1.hint) + '</em>' : "") + '</div>' +
+            '<div class="compare-col fact"><span>补充的事实</span><p>' + escapeHTML(CASE.experience.confirmedFact) + '</p></div>' +
+            '<div class="compare-col second"><span>第二次回答</span><p>' + escapeHTML(iv.revisit) + '</p><em>得分：' + (iv.revisitScore != null ? iv.revisitScore : api.scoreAnswer(iv.revisit)) + ' / 100</em></div>' +
+            '</div>'
+          : "")
+        + '</div>'
+      : '<div class="revisit locked">' + icon("lock", 18) + '<p>先确认上面的事实，才能回到同一道题重练。</p></div>';
+
+    return (
+      '<section class="coach-panel">' +
+      '<div class="coach-panel-head"><div><span class="section-kicker">第 4 步 · 补证与回练</span><h2>补完证据，回到同一题，看到变化。</h2><p>把答不清的点变成补证任务 → 学生确认补充的事实 → 回到同一道题重练，三次内容并排放在一起。</p></div></div>' +
+      taskCard + factBox + compare +
+      '<div class="coach-cta"><button class="button button-secondary" data-action="coach-step" data-step="3">' + icon("arrow-right", 15) + '上一步</button><button class="button button-secondary" data-action="coach-reset">' + icon("rotate-ccw", 15) + '复位，重新演示一遍</button></div>' +
+      '</section>'
+    );
   }
 
   function renderResume() {
@@ -1990,6 +2221,119 @@
     showToast("已把 " + tasks.length + " 个证据缺口加进计划");
   }
 
+  // ── 教练演示 · 主路径控制 ──────────────────────────────────────────────
+  function loadCoachDemo() {
+    const api = coachApi();
+    if (!api) { showToast("演示引擎未加载", "error"); return; }
+    const patch = api.buildSeedPatch();
+    // 合并进 state：画像、简历、证据、岗位
+    Object.assign(state.profile, patch.profile);
+    Object.assign(state.resume, patch.resume);
+    state.evidence = patch.evidence.slice();
+    state.jobTargets = patch.jobTargets.slice();
+    // 同步当前简历版本
+    if (Array.isArray(state.resumeVersions) && state.resumeVersions.length) {
+      const active = state.resumeVersions.find((v) => v.id === state.activeResumeVersionId) || state.resumeVersions[0];
+      active.text = patch.resume.text;
+      active.targetJD = patch.resume.targetJD;
+      active.name = "演示样例 · 产品运营";
+    }
+    ui.coach.loaded = true;
+    ui.coach.step = 1;
+    ui.coach.selectedCandidate = "cand-safe";
+    ui.coach.openClause = null;
+    ui.coach.promptVerified = false;
+    ui.coach.interview = { round1: "", round1FollowUp: null, round2: "", round2FollowUp: null, evidenceTask: null, factConfirmed: false, revisit: "", revisitScore: null };
+    // 加入一条首页可识别的引导消息
+    state.messages = [
+      {
+        role: "assistant",
+        text: "演示案例已加载：岗位「AI 产品运营实习生（示例）」+ 原始经历「参与撰写 AI 换脸肖像权提案，团队 4 人，本人领队，正文 1500 字」。\n\n我们从这条经历出发：先看岗位要求与依据缺口，再把它改成可核验的简历句，然后模拟面试追问。",
+        time: nowTime(),
+        actions: [{ label: "查看岗位与依据", view: "coach" }],
+      },
+    ];
+    saveState();
+    ui.view = "coach";
+    render();
+    showToast("演示案例已加载", "success");
+  }
+
+  function resetCoachDemo() {
+    ui.coach = {
+      loaded: false,
+      step: 1,
+      selectedCandidate: "cand-safe",
+      openClause: null,
+      promptVerified: false,
+      interview: { round1: "", round1FollowUp: null, round2: "", round2FollowUp: null, evidenceTask: null, factConfirmed: false, revisit: "", revisitScore: null },
+    };
+    render();
+    showToast("演示已复位，可从头再录一遍");
+  }
+
+  function commitCoachPending() {
+    const api = coachApi();
+    if (!api) return;
+    const CASE = api.CASE;
+    const cand = api.rewriteCandidates().find((item) => item.id === ui.coach.selectedCandidate);
+    const check = api.factCheck(cand, CASE.experience.raw);
+    if (!check.flags.length) { showToast("这条候选稿没有待补问题"); return; }
+    // 作为证据缺口任务写进计划（不进入简历事实）
+    const tasks = check.flags.slice(0, 3).map((f) => ({
+      title: "补证：" + (f.type === "metric-mismatch" ? "效果指标" : f.type === "ownership-inflate" ? "个人贡献" : "原文依据"),
+      detail: f.question,
+      category: "resume",
+      day: "本周",
+      duration: 20,
+      priority: "P0",
+    }));
+    tasks.forEach((task) => state.tasks.push(Object.assign({ id: makeId("coachgap"), done: false }, task)));
+    ui.coach.promptVerified = true;
+    saveState();
+    render();
+    showToast("已把 " + tasks.length + " 条待补问题存入行动计划");
+  }
+
+  function commitCoachEvidenceTask() {
+    const api = coachApi();
+    if (!api) return;
+    const iv = ui.coach.interview;
+    // 用第一次回答（或最弱的一次）派生补证任务
+    const baseAnswer = iv.round1 || "我们四个人做的提案";
+    const followUp = iv.round1FollowUp || api.interviewFollowUp(baseAnswer);
+    const task = api.deriveEvidenceTask(baseAnswer, followUp);
+    const record = Object.assign({ id: makeId("coachev"), done: false, day: "本周", priority: "P0" }, task);
+    state.tasks.push(record);
+    iv.evidenceTask = record;
+    iv.factConfirmed = false;
+    saveState();
+    ui.coach.step = 4;
+    render();
+    showToast("已把答不清的点存成补证任务");
+  }
+
+  function handleCoachAnswer(form) {
+    const api = coachApi();
+    if (!api) return;
+    const kind = form.getAttribute("data-coach-answer");
+    const data = new FormData(form);
+    const answer = String(data.get("answer") || "").trim();
+    const iv = ui.coach.interview;
+    if (kind === "round1") {
+      iv.round1 = answer;
+      iv.round1FollowUp = api.interviewFollowUp(answer);
+    } else if (kind === "round2") {
+      iv.round2 = answer;
+      iv.round2FollowUp = api.interviewFollowUp(answer);
+    } else if (kind === "revisit") {
+      iv.revisit = answer;
+      iv.revisitScore = api.scoreAnswer(answer);
+    }
+    saveState();
+    render();
+  }
+
   function saveProfile(form) {
     const data = new FormData(form);
     const oldTarget = state.profile.targetTrack;
@@ -2487,6 +2831,38 @@
           { title: "完成一个最小实验设计", detail: "围绕校园产品设计 A/B 或前后对照，写清目标和判定标准。" },
           { title: "访谈一位目标岗位从业者", detail: "确认真实工作场景、考核方式与常见误区。" },
         ]);
+      } else if (action === "coach-load") {
+        loadCoachDemo();
+      } else if (action === "coach-reset") {
+        resetCoachDemo();
+      } else if (action === "coach-step") {
+        ui.coach.step = clamp(Number(actionNode.getAttribute("data-step")) || 1, 1, 4);
+        render();
+      } else if (action === "coach-select-cand") {
+        ui.coach.selectedCandidate = actionNode.getAttribute("data-cand") || "cand-safe";
+        ui.coach.openClause = null;
+        render();
+      } else if (action === "coach-toggle-clause") {
+        const index = Number(actionNode.getAttribute("data-clause"));
+        ui.coach.openClause = ui.coach.openClause === index ? null : index;
+        render();
+      } else if (action === "coach-to-pending") {
+        commitCoachPending();
+      } else if (action === "coach-fill") {
+        const which = actionNode.getAttribute("data-fill");
+        const api = coachApi();
+        const fillText = which === "30"
+          ? "我们四个人做的提案。"
+          : (api && api.CASE ? "我负责定框架，把 4 个人的材料归成三类。" : "");
+        const form = actionNode.closest("form");
+        const textarea = form ? form.querySelector("textarea") : null;
+        if (textarea) textarea.value = fillText;
+      } else if (action === "coach-to-evidence") {
+        commitCoachEvidenceTask();
+      } else if (action === "coach-confirm-fact") {
+        ui.coach.interview.factConfirmed = true;
+        render();
+        showToast("事实已确认，回到同一道题重练");
       } else if (action === "upload-resume") {
         const fileInput = $("#resume-file");
         if (fileInput) fileInput.click();
@@ -2545,6 +2921,8 @@
       saveProfile(form);
     } else if (form.id === "resume-form") {
       saveResume(form);
+    } else if (form.hasAttribute("data-coach-answer")) {
+      handleCoachAnswer(form);
     } else if (form.id === "task-form") {
       const data = new FormData(form);
       state.tasks.push({

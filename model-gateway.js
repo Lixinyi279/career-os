@@ -14,11 +14,14 @@
   // 说明：评委点开页面即自动用此 Key 走 model-gateway 的浏览器直连模式，
   // 任一 Skill 调用 complete() 即命中真实模型。仅在展示场景使用。
   // 安全提示：此 Key 会随静态站点公开，务必使用一次性/低额度 Key，展示后及时下线。
+  // 已停用：内置 Key 会随静态站点公开，且原 Key 已欠费。
+  // 需要真实模型时，请在页面「模型设置」里填自己的 Key（只存当前标签页），
+  // 或用服务端 .env 的 LLM_API_KEY 走 secure-proxy。
   var DEMO = {
-    enabled: true,
+    enabled: false,
     baseUrl: "https://api.deepseek.com/v1",
     model: "deepseek-chat",
-    apiKey: "sk-8533bd65185e470a922aa8f2d20e7de6"
+    apiKey: ""
   };
 
   function demoConfig() {
