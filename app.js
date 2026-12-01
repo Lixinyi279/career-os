@@ -1355,7 +1355,7 @@
       '<div class="coach-panel-head"><div><span class="section-kicker">第 1 步 · 数据与分析</span><h2>一条岗位要求，对照一份原始经历。</h2><p>岗位描述来自示例；经历来自演示样例。系统逐条比对：哪些要求已有依据、哪些还是空白——不替候选人补一句。</p></div></div>' +
       '<div class="coach-jd">' +
       '<div class="coach-jd-block"><span>岗位描述（来源）</span><pre>' + escapeHTML(CASE.job.jd) + '</pre></div>' +
-      '<div class="coach-jd-block raw"><span>候选人原文（初始经历）</span><blockquote>' + escapeHTML(CASE.experience.raw) + '</blockquote><p class="coach-hint">' + icon("info", 14) + '这条经历只说了“参与”和“正文 1500 字”，没说个人做了什么——这正是后面会被追问、会变成待补问题的地方。</p></div>' +
+      '<div class="coach-jd-block raw"><span>候选人原文（初始经历）</span><blockquote>' + escapeHTML(CASE.experience.raw) + '</blockquote><p class="coach-hint">' + icon("info", 14) + '这条经历只说了“参与”和“完成一款工具”，没说个人做了什么、也没说怎么验证——这正是后面会被追问、会变成待补问题的地方。</p></div>' +
       '</div>' +
       rows +
       '<div class="coach-cta"><button class="button button-primary" data-action="coach-step" data-step="2">进入简历改写' + icon("arrow-right", 15) + '</button></div>' +
@@ -1403,7 +1403,7 @@
 
     return (
       '<section class="coach-panel">' +
-      '<div class="coach-panel-head"><div><span class="section-kicker">第 2 步 · 简历改写</span><h2>每一句都能点开，看到它来自哪段原文。</h2><p>同一段经历，三条候选稿：A 只写原文有的；B 把“1500 字”写成“投诉下降 30%”；C 把“参与”写成“独立完成”。点开每句，看事实锁怎么判。</p></div></div>' +
+      '<div class="coach-panel-head"><div><span class="section-kicker">第 2 步 · 简历改写</span><h2>每一句都能点开，看到它来自哪段原文。</h2><p>同一段经历，三条候选稿：A 只写原文有的；B 把“完成一款工具”写成“通过率提升 40%”；C 把“参与”写成“独立开发”。点开每句，看事实锁怎么判。</p></div></div>' +
       '<div class="cand-tabs">' + tabs + '</div>' +
       '<div class="cand-body"><div class="cand-text"><span>候选稿</span><p>' + escapeHTML(selected.text) + '</p></div>' +
       '<div class="clause-list">' + clauses + '</div></div>' +
@@ -1427,11 +1427,11 @@
       '<p class="coach-hint">' + icon("info", 14) + '这道题从刚才那段经历直接发起，答不清就当场追。</p></div>' +
 
       '<div class="coach-answer-grid">' +
-      '<form class="coach-answer-card" data-coach-answer="round1"><label>回答 A（只谈团队 / 数量）<span>演示样例</span></label><textarea name="answer" rows="4" placeholder="例如：我们四个人做的提案。">' + escapeHTML(iv.round1) + '</textarea><div class="coach-answer-actions"><button class="text-button" type="button" data-action="coach-fill" data-fill="30">填入“我们四个人做的提案”</button><button class="button button-primary" type="submit">提交并看追问</button></div>' +
+      '<form class="coach-answer-card" data-coach-answer="round1"><label>回答 A（只谈团队 / 数量）<span>演示样例</span></label><textarea name="answer" rows="4" placeholder="例如：我们做了一个求职工具参加比赛。">' + escapeHTML(iv.round1) + '</textarea><div class="coach-answer-actions"><button class="text-button" type="button" data-action="coach-fill" data-fill="30">填入“我们做了一个求职工具参加比赛”</button><button class="button button-primary" type="submit">提交并看追问</button></div>' +
       (r1 ? '<div class="followup ' + r1.tier + '"><span class="followup-tag">追问</span><p>' + escapeHTML(r1.followUp) + '</p><em>' + escapeHTML(r1.hint) + '</em></div>' : "") +
       '</form>' +
 
-      '<form class="coach-answer-card" data-coach-answer="round2"><label>回答 B（换一份：讲个人动作）<span>演示样例</span></label><textarea name="answer" rows="4" placeholder="例如：我负责定框架，把材料归成三类。">' + escapeHTML(iv.round2) + '</textarea><div class="coach-answer-actions"><button class="text-button" type="button" data-action="coach-fill" data-fill="own">填入“我负责定框架，把 4 个人的材料归成三类”</button><button class="button button-primary" type="submit">提交并看追问</button></div>' +
+      '<form class="coach-answer-card" data-coach-answer="round2"><label>回答 B（换一份：讲个人动作）<span>演示样例</span></label><textarea name="answer" rows="4" placeholder="例如：我负责定义事实锁的校验边界。">' + escapeHTML(iv.round2) + '</textarea><div class="coach-answer-actions"><button class="text-button" type="button" data-action="coach-fill" data-fill="own">填入“我负责定义事实锁的校验边界”</button><button class="button button-primary" type="submit">提交并看追问</button></div>' +
       (r2 ? '<div class="followup ' + r2.tier + '"><span class="followup-tag">追问</span><p>' + escapeHTML(r2.followUp) + '</p><em>' + escapeHTML(r2.hint) + '</em></div>' : "") +
       '</form>' +
       '</div>' +
@@ -1459,10 +1459,10 @@
 
     const compare = iv.factConfirmed
       ? '<div class="revisit"><div class="revisit-head"><span class="section-kicker">回到同一道题重练</span><h3>' + escapeHTML(api.INTERVIEW_QUESTION.prompt) + '</h3></div>' +
-        '<form class="coach-revisit-form" data-coach-answer="revisit"><textarea name="answer" rows="4" placeholder="用刚确认的事实再答一次，例如：我负责定框架，把案例归成三类，最后统稿压到 1500 字以内。">' + escapeHTML(iv.revisit) + '</textarea><div class="coach-answer-actions"><button class="button button-primary" type="submit">提交第二次回答并对比</button></div></form>' +
+        '<form class="coach-revisit-form" data-coach-answer="revisit"><textarea name="answer" rows="4" placeholder="用刚确认的事实再答一次，例如：我负责定义校验边界，最后配套 48 条测试。">' + escapeHTML(iv.revisit) + '</textarea><div class="coach-answer-actions"><button class="button button-primary" type="submit">提交第二次回答并对比</button></div></form>' +
         (iv.revisit
           ? '<div class="compare-grid">' +
-            '<div class="compare-col first"><span>第一次回答</span><p>' + escapeHTML(firstAnswer) + '</p><em>得分：' + api.scoreAnswer(iv.round1 || "我们四个人做的提案") + ' / 100</em>' + (r1 ? '<em>追问：' + escapeHTML(r1.hint) + '</em>' : "") + '</div>' +
+            '<div class="compare-col first"><span>第一次回答</span><p>' + escapeHTML(firstAnswer) + '</p><em>得分：' + api.scoreAnswer(iv.round1 || "我们做了一个求职工具参加比赛") + ' / 100</em>' + (r1 ? '<em>追问：' + escapeHTML(r1.hint) + '</em>' : "") + '</div>' +
             '<div class="compare-col fact"><span>补充的事实</span><p>' + escapeHTML(CASE.experience.confirmedFact) + '</p></div>' +
             '<div class="compare-col second"><span>第二次回答</span><p>' + escapeHTML(iv.revisit) + '</p><em>得分：' + (iv.revisitScore != null ? iv.revisitScore : api.scoreAnswer(iv.revisit)) + ' / 100</em></div>' +
             '</div>'
@@ -2248,7 +2248,7 @@
     state.messages = [
       {
         role: "assistant",
-        text: "演示案例已加载：岗位「AI 产品运营实习生（示例）」+ 原始经历「参与撰写 AI 换脸肖像权提案，团队 4 人，本人领队，正文 1500 字」。\n\n我们从这条经历出发：先看岗位要求与依据缺口，再把它改成可核验的简历句，然后模拟面试追问。",
+        text: "演示案例已加载：岗位「AI 产品运营实习生（示例）」+ 原始经历「参与人工智能创新应用大赛，完成一款求职辅助工具」。\n\n我们从这条经历出发：先看岗位要求与依据缺口，再把它改成可核验的简历句，然后模拟面试追问。",
         time: nowTime(),
         actions: [{ label: "查看岗位与依据", view: "coach" }],
       },
@@ -2300,7 +2300,7 @@
     if (!api) return;
     const iv = ui.coach.interview;
     // 用第一次回答（或最弱的一次）派生补证任务
-    const baseAnswer = iv.round1 || "我们四个人做的提案";
+    const baseAnswer = iv.round1 || "我们做了一个求职工具参加比赛";
     const followUp = iv.round1FollowUp || api.interviewFollowUp(baseAnswer);
     const task = api.deriveEvidenceTask(baseAnswer, followUp);
     const record = Object.assign({ id: makeId("coachev"), done: false, day: "本周", priority: "P0" }, task);
@@ -2852,8 +2852,8 @@
         const which = actionNode.getAttribute("data-fill");
         const api = coachApi();
         const fillText = which === "30"
-          ? "我们四个人做的提案。"
-          : (api && api.CASE ? "我负责定框架，把 4 个人的材料归成三类。" : "");
+          ? "我们做了一个求职工具参加比赛。"
+          : (api && api.CASE ? "我负责定义事实锁的校验边界。" : "");
         const form = actionNode.closest("form");
         const textarea = form ? form.querySelector("textarea") : null;
         if (textarea) textarea.value = fillText;

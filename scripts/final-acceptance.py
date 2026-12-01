@@ -47,7 +47,7 @@ def main():
         page.evaluate("document.querySelector(\"[data-action='coach-load']\").click()"); page.wait_for_timeout(600)
         body = page.inner_text("#main-content")
         check("加载后出现岗位描述", "岗位职责" in body)
-        check("加载后出现原始经历（AI 换脸提案）", "AI 换脸" in body and "1500 字" in body)
+        check("加载后出现原始经历（参赛项目）", "创新应用大赛" in body and "求职辅助工具" in body)
         check("加载后出现信息缺口", "信息缺口" in body)
         shot(page, "02_step1.png")
 
@@ -96,7 +96,7 @@ def main():
         page.evaluate("document.querySelector(\"[data-action='coach-confirm-fact']\").click()"); page.wait_for_timeout(400)
         check("可回到同一道题重练", "回到同一道题重练" in page.inner_text("#main-content"))
         # 第二次回答
-        page.evaluate("""()=>{const f=document.querySelector("form[data-coach-answer='revisit']");const t=f.querySelector('textarea');t.value='我负责定框架，把 4 个人收集的案例归成三类，最后统稿压到 1500 字以内。';t.dispatchEvent(new Event('input',{bubbles:true}));f.querySelector('button[type=submit]').click();}""")
+        page.evaluate("""()=>{const f=document.querySelector("form[data-coach-answer='revisit']");const t=f.querySelector('textarea');t.value='我负责定义事实锁的校验边界与追问分支，用规则引擎实现可复现校验，最后配套 48 条测试。';t.dispatchEvent(new Event('input',{bubbles:true}));f.querySelector('button[type=submit]').click();}""")
         page.wait_for_timeout(500)
         body = page.inner_text("#main-content")
         check("并排显示第一次/补充事实/第二次", ("第一次回答" in body and "补充的事实" in body and "第二次回答" in body))
